@@ -170,3 +170,26 @@ print(f"\nProbabilites par classe :")
 for classe, proba in zip(model_loaded.classes_, probas):
     bar = '#' * int(proba * 30)
     print(f"{classe:8s} : {proba:.1%} {bar}")
+
+
+# --- EXERCICE 1 : Importance des features ---
+importances = model.feature_importances_
+print("\n--- Importance des caractéristiques ---")
+for name, imp in sorted(zip(feature_cols, importances), key=lambda x: x[1], reverse=True):
+    print(f"{name:20s} : {imp:.3f}")
+
+
+# Liste de nouveaux patients à tester
+test_patients = [
+    {'nom': 'Jeune sans symptômes', 'age': 20, 'sexe': 'M', 'temperature': 37.0, 'tension_sys': 120, 'toux': False, 'fatigue': False, 'maux_tete': False, 'region': 'Dakar'},
+    {'nom': 'Adulte forte fièvre', 'age': 45, 'sexe': 'F', 'temperature': 40.2, 'tension_sys': 115, 'toux': True, 'fatigue': True, 'maux_tete': True, 'region': 'Dakar'},
+    {'nom': 'Patient âgé avec toux', 'age': 75, 'sexe': 'M', 'temperature': 38.5, 'tension_sys': 140, 'toux': True, 'fatigue': True, 'maux_tete': False, 'region': 'Dakar'}
+]
+print("\n--- Tests sur nouveaux patients ---")
+for p in test_patients:
+    s_enc = le_sexe_loaded.transform([p['sexe']])[0]
+    r_enc = le_region_loaded.transform([p['region']])[0]
+    
+    feats = [[p['age'], s_enc, p['temperature'], p['tension_sys'], int(p['toux']), int(p['fatigue']), int(p['maux_tete']), r_enc]]
+    pred = model_loaded.predict(feats)[0]
+    print(f"Patient: {p['nom']} | Prédiction: {pred}")
