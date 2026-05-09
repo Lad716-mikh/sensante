@@ -1,49 +1,58 @@
 from pydantic import BaseModel, Field
 
-# ---Schemas Pydantic ---
+# --- Schemas Pydantic ---
 
 class PatientInput(BaseModel):
     """Donnees d'entree : les symptomes d'un patient."""
-    age : int = Field (... , ge =0 , le =120 , description ="Age en annees")
-    sexe : str = Field (... , description =" Sexe : M ou F")
-    temperature : float = Field (... , ge =35.0 , le =42.0 ,
-                                    description ="Temperature en Celsius")
-
-    tension_sys : int = Field (... , ge =60 , le =250 ,
-                                description ="Tension systolique")
-    toux : bool = Field (... , description ="Presence de toux")
-    fatigue : bool = Field (... , description ="Presence de fatigue")
-    maux_tete : bool = Field (... , description ="Presence de maux de tete")
-    region : str = Field (... , description ="Region du Senegal")
+    age: int = Field(..., ge=0, le=120, description="Age en annees")
+    sexe: str = Field(..., description="Sexe : M ou F")
+    temperature: float = Field(..., ge=35.0, le=42.0,
+                               description="Temperature en Celsius")
+    tension_sys: int = Field(..., ge=60, le=250,
+                             description="Tension systolique")
+    toux: bool = Field(..., description="Presence de toux")
+    fatigue: bool = Field(..., description="Presence de fatigue")
+    maux_tete: bool = Field(..., description="Presence de maux de tete")
+    region: str = Field(..., description="Region du Senegal")
 
 class DiagnosticOutput(BaseModel):
     """Donnees de sortie : le resultat du diagnostic."""
-    diagnostic : str = Field (... , description ="Diagnostic predit")
-    probabilite : float = Field (... , description ="Probabilite du diagnostic")
-    confiance : str = Field (... , description ="Niveau de confiance")
-    message : str = Field (... , description ="Recommandation")
+    diagnostic: str = Field(..., description="Diagnostic predit")
+    probabilite: float = Field(..., description="Probabilite du diagnostic")
+    confiance: str = Field(..., description="Niveau de confiance")
+    message: str = Field(..., description="Recommandation")
 
 
 
 # api/main.py
-# API FastAPI pour SenSante-Assistant pre-diagnostic medical
+# API FastAPI pour SenSante - Assistant pre-diagnostic medical
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-# Creer l' application
-app = FastAPI (
-    title ="SenSante API",
-    description ="Assistant pre-diagnostic medical pour le Senegal",
-    version ="0.2.0"
+# Creer l'application
+app = FastAPI(
+    title="SenSante API",
+    description="Assistant pre-diagnostic medical pour le Senegal",
+    version="0.2.0"
+)
+
+# Autoriser les requetes depuis le frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # En dev : tout accepter
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # Route de base : verifier que l'API fonctionne
-@app.get ("/health")
-def health_check() :
+@app.get("/health")
+def health_check():
     """Verification de l'etat de l'API."""
     return {
-        " status ": "ok",
-        " message ": "SenSante API is running"
+        "status": "ok",
+        "message": "SenSante API is running"
     }
 
 
@@ -53,45 +62,45 @@ import numpy as np
 
 # --- Charger le modele et les encodeurs au demarrage ---
 
-print ("Chargement du modele ...")
+print("Chargement du modele ...")
 model = joblib.load("models/model.pkl")
 le_sexe = joblib.load("models/encoder_sexe.pkl")
 le_region = joblib.load("models/encoder_region.pkl")
 feature_cols = joblib.load("models/feature_cols.pkl")
-print (f"Modele charge : {type (model). __name__}")
-print (f"Classes : { list (model.classes_)}")
+print(f"Modele charge : {type(model).__name__}")
+print(f"Classes : {list(model.classes_)}")
 
 
 
-@app.post("/predict", response_model = DiagnosticOutput)
-def predict(patient : PatientInput):
+@app.post("/predict", response_model=DiagnosticOutput)
+def predict(patient: PatientInput):
     """
-        Predire un diagnostic a partir des symptomes d'un patient.
-        Recoit les symptomes en JSON , renvoie le diagnostic,
-        la probabilite et une recommandation.
+    Predire un diagnostic a partir des symptomes d'un patient.
+    Recoit les symptomes en JSON, renvoie le diagnostic,
+    la probabilite et une recommandation.
     """
-    
+
     # 1. Encoder les variables categoriques
     try:
-        sexe_enc = le_sexe.transform([patient.sexe]) [0]
+        sexe_enc = le_sexe.transform([patient.sexe])[0]
     except ValueError:
         return DiagnosticOutput(
-            diagnostic ="erreur",
-            probabilite =0.0,
-            confiance ="aucune",
-            message =f"Sexe invalide : {patient.sexe}. Utiliser M ou F."
+            diagnostic="erreur",
+            probabilite=0.0,
+            confiance="aucune",
+            message=f"Sexe invalide : {patient.sexe}. Utiliser M ou F."
         )
-    
+
     try:
-        region_enc = le_region.transform([patient.region]) [0]
-    except ValueError :
+        region_enc = le_region.transform([patient.region])[0]
+    except ValueError:
         return DiagnosticOutput(
-            diagnostic ="erreur",
-            probabilite =0.0,
-            confiance ="aucune",
-            message =f"Region inconnue : {patient.region}"
+            diagnostic="erreur",
+            probabilite=0.0,
+            confiance="aucune",
+            message=f"Region inconnue : {patient.region}"
         )
-    
+
     # 2. Construire le vecteur de features
     features = np.array([[
         patient.age,
@@ -102,12 +111,12 @@ def predict(patient : PatientInput):
         int(patient.fatigue),
         int(patient.maux_tete),
         region_enc
-]])
+    ]])
 
     # 3. Predire
-    diagnostic = model.predict(features) [0]
-    probas = model.predict_proba(features) [0]
-    proba_max = float (probas.max())
+    diagnostic = model.predict(features)[0]
+    probas = model.predict_proba(features)[0]
+    proba_max = float(probas.max())
 
     # 4. Determiner le niveau de confiance
     if proba_max >= 0.7:
@@ -132,3 +141,14 @@ def predict(patient : PatientInput):
         confiance=confiance,
         message=messages.get(diagnostic, "Consultez un medecin.")
     )
+
+
+@app.get("/model-info")
+def get_model_info():
+    """Renvoie les informations techniques du modele RandomForest."""
+    return {
+        "type": type(model).__name__,
+        "n_estimators": model.n_estimators,
+        "classes": list(model.classes_),
+        "n_features": len(feature_cols)
+    }
