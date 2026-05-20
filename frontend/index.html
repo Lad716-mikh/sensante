@@ -112,6 +112,8 @@
                 </div>
             </div>
         </div>
+        <!-- Exercice 2 : Section historique des consultations -->
+        <div id="historique-section"></div>
     </main>
 
     <!-- Footer -->
@@ -123,6 +125,9 @@
     <script>
         // URL de l'API (a changer si l'API est ailleurs)
         const API_URL = "http://localhost:8001";
+
+        // Exercice 2 : Historique des consultations
+        const historique = [];
 
         async function diagnostiquer() {
             // 1. Recuperer les valeurs du formulaire
@@ -172,6 +177,16 @@
                 // 7. Afficher le resultat
                 afficherResultat(resultat);
 
+                // Exercice 2 : Sauvegarder dans l'historique (5 derniers)
+                historique.unshift({
+                    diagnostic: resultat.diagnostic,
+                    probabilite: Math.round(resultat.probabilite * 100),
+                    age: patient.age,
+                    region: patient.region
+                });
+                if (historique.length > 5) historique.pop();
+                afficherHistorique();
+
             } catch (error) {
                 afficherErreur("Erreur de connexion : " + error.message);
             }
@@ -194,7 +209,15 @@
                 typh:   { bg: "bg-yellow-100", text: "text-yellow-800", bar: "bg-yellow-500", badge: "bg-yellow-500" },
                 sain:   { bg: "bg-green-100",  text: "text-green-800",  bar: "bg-green-500",  badge: "bg-green-500" }
             };
+            // Exercice 1 : Emoji par diagnostic
+            const emojis = {
+                palu:   "🦟",
+                grippe: "❄️",
+                typh:   "🌡️",
+                sain:   "✅"
+            };
             const c = couleurs[r.diagnostic] || couleurs["sain"];
+            const emoji = emojis[r.diagnostic] || "❓";
             const pct = Math.round(r.probabilite * 100);
             const section = document.getElementById("result-section");
             section.innerHTML = `
@@ -202,7 +225,7 @@
                 <h2 class="text-xl font-bold text-gray-800 mb-4">Resultat</h2>
                 <div class="${c.bg} rounded-lg p-4 mb-4">
                     <p class="text-sm text-gray-600">Diagnostic :</p>
-                    <p class="text-2xl font-bold ${c.text} uppercase mt-1">${r.diagnostic}</p>
+                    <p class="text-2xl font-bold ${c.text} uppercase mt-1">${emoji} ${r.diagnostic}</p>
                 </div>
                 <div class="mb-4">
                     <div class="flex justify-between mb-1">
@@ -220,6 +243,96 @@
                 <div class="bg-gray-50 rounded-lg p-3">
                     <p class="text-sm text-gray-700">${r.message}</p>
                 </div>
+            </div>`;
+            // NOUVEAU : appeler /explain automatiquement
+            demanderExplication(r);
+        }
+
+        async function demanderExplication(diagnostic_data) {
+            // Recuperer les donnees du formulaire
+            const explainData = {
+                diagnostic: diagnostic_data.diagnostic,
+                probabilite: diagnostic_data.probabilite,
+                age: parseInt(
+                    document.getElementById("age").value),
+                sexe: document.getElementById("sexe").value,
+                temperature: parseFloat(
+                    document.getElementById("temperature")
+                    .value),
+                region:
+                    document.getElementById("region").value
+            };
+            // Zone d'explication dans le result-section
+            const section =
+                document.getElementById("result-section");
+            // Ajouter un placeholder
+            const explDiv = document.createElement("div");
+            explDiv.id = "explication-zone";
+            explDiv.innerHTML = `
+                <div class="mt-4 bg-purple-50 rounded-lg p-4 border border-purple-200">
+                    <p class="text-sm text-purple-600 font-medium mb-2">
+                        Explication (Llama 3)</p>
+                    <p class="text-gray-500 text-sm animate-pulse">
+                        Generation en cours ...</p>
+                </div>`;
+            section.querySelector(
+                ".bg-white").appendChild(explDiv);
+            try {
+                const response = await fetch(
+                    API_URL + "/explain", {
+                    method: "POST",
+                    headers:
+                        {"Content-Type": "application/json"},
+                    body: JSON.stringify(explainData)
+                });
+                if (response.ok) {
+                    const result = await response.json();
+                    explDiv.innerHTML = `
+                        <div class="mt-4 bg-purple-50 rounded-lg p-4 border border-purple-200">
+                            <p class="text-sm text-purple-600 font-medium mb-2">
+                                Explication (Llama 3)</p>
+                            <p class="text-gray-700 text-sm leading-relaxed">
+                                ${result.explication}</p>
+                        </div>`;
+                }
+            } catch (error) {
+                explDiv.innerHTML = `
+                    <div class="mt-4 bg-gray-50 rounded-lg p-3">
+                        <p class="text-gray-400 text-sm">
+                            Explication non disponible.</p>
+                    </div>`;
+            }
+        }
+
+        // Exercice 2 : Afficher le tableau des 5 dernieres consultations
+        function afficherHistorique() {
+            let section = document.getElementById("historique-section");
+            if (!section) return;
+            if (historique.length === 0) {
+                section.innerHTML = "";
+                return;
+            }
+            const rows = historique.map(h => `
+                <tr class="border-t border-gray-200">
+                    <td class="px-3 py-2 text-sm text-gray-700">${h.age} ans</td>
+                    <td class="px-3 py-2 text-sm text-gray-700">${h.region}</td>
+                    <td class="px-3 py-2 text-sm font-medium text-gray-800 uppercase">${h.diagnostic}</td>
+                    <td class="px-3 py-2 text-sm text-gray-700">${h.probabilite}%</td>
+                </tr>`).join("");
+            section.innerHTML = `
+            <div class="bg-white rounded-xl shadow-md p-6 mt-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-3">Historique des consultations</h3>
+                <table class="w-full text-left">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th class="px-3 py-2 text-xs font-semibold text-gray-600">Age</th>
+                            <th class="px-3 py-2 text-xs font-semibold text-gray-600">Region</th>
+                            <th class="px-3 py-2 text-xs font-semibold text-gray-600">Diagnostic</th>
+                            <th class="px-3 py-2 text-xs font-semibold text-gray-600">Probabilite</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
             </div>`;
         }
 
