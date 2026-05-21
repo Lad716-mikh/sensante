@@ -1,3 +1,13 @@
+---
+title: SenSante
+emoji: 🏥
+colorFrom: blue
+colorTo: green
+sdk: docker
+app_port: 8000
+pinned: false
+---
+
 # SenSante
 
 Assistant de pre-diagnostic medical pour le Senegal.
